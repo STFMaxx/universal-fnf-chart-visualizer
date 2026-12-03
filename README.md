@@ -1,7 +1,7 @@
 Formerly "Psych Engine Chart Visualizer"
 Html file that visualizes Psych Engine chart (json)                 
 For kade engine chart, use jsm925's Funkin Chart                     
-Tested with Psych Engine 1.0.4                          
+Tested with Psych Engine 1.0.4, Bikini Horrors + Jeffy's Infinite Irida (Codename engine mods) and some v-slice ports                      
 If it desync go back to the start of the song                         
 ---  Notice  ---                                
 Some mods have different voices files, split into opponent's voice and player's voice, so please name them correctly like this:                                   
