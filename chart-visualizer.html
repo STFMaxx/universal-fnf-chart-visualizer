@@ -13,6 +13,7 @@ body.drag{outline:3px dashed var(--acc);outline-offset:-10px}
 #top{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between;padding:12px 18px;border-bottom:1px solid var(--ln)}
 h1{margin:0;font-size:20px;font-weight:700;letter-spacing:-.01em;overflow-wrap:anywhere}
 #meta{color:var(--mut);font-size:13px}
+h1 .eng{font-size:14px;font-weight:500;color:var(--mut);white-space:nowrap}
 .btns{display:flex;flex-wrap:wrap;gap:8px}
 .btn{position:relative;padding:7px 13px;border:1.5px solid var(--fg);border-radius:6px;font-weight:600;cursor:pointer;font-size:13px}
 .btn:hover{background:var(--fg);color:var(--bg)}
@@ -52,7 +53,7 @@ h1{margin:0;font-size:20px;font-weight:700;letter-spacing:-.01em;overflow-wrap:a
 .sbtn:focus-visible,.num:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 #bar select{background:var(--bg);color:var(--fg);border:1px solid var(--ln);border-radius:4px;padding:4px;font:inherit}
 #menu{position:absolute;right:18px;bottom:calc(100% + 8px);width:min(400px,calc(100vw - 24px));max-height:calc(100vh - 110px);overflow:auto;display:grid;gap:12px;padding:14px 16px;background:var(--panel);border:1px solid var(--ln);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.45);z-index:5}
-#menu[hidden]{display:none}
+#menu[hidden],#menu [hidden]{display:none}
 #menu label{color:var(--mut)}
 #menu .row{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:10px;align-items:center}
 #menu .nv{display:flex;align-items:center;gap:4px;min-width:84px}
@@ -66,7 +67,7 @@ h1{margin:0;font-size:20px;font-weight:700;letter-spacing:-.01em;overflow-wrap:a
 </head>
 <body>
 <header id="top">
-  <div><h1 id="ttl">Chart visualizer</h1><div id="meta">Load a Psych Engine chart (.json). Audio is optional.</div></div>
+  <div><h1 id="ttl">Chart visualizer</h1><div id="meta">Load a Psych Engine, Codename Engine or V-Slice chart (.json). Audio is optional.</div></div>
   <div class="btns">
     <span class="slot"><label class="btn" id="bc"><span id="tc">Chart (.json)</span><input type="file" id="fc" accept=".json,application/json"></label><button class="x" id="xc" hidden aria-label="Remove chart" title="Remove chart">×</button></span>
     <span class="slot"><label class="btn" id="bi"><span id="ti">Instrumental</span><input type="file" id="fi" accept="audio/*"></label><button class="x" id="xi" hidden aria-label="Remove instrumental" title="Remove instrumental">×</button></span>
@@ -83,7 +84,7 @@ h1{margin:0;font-size:20px;font-weight:700;letter-spacing:-.01em;overflow-wrap:a
 </header>
 <div id="stage">
   <canvas id="cv" aria-label="Chart notes"></canvas>
-  <div id="empty"><div><b>No chart loaded</b>Drop a .json here, plus optional instrumental and voices audio files.<br>For more info see README.md</div></div>
+  <div id="empty"><div><b>No chart loaded</b>Drop a chart .json here, plus optional instrumental and voices audio files.<br>Names with “opponent” go to the opponent voice column. Other “voice” files, including a single Voices file, go to the player voice column.</div></div>
 </div>
 <footer id="bar">
   <div class="mid">
@@ -103,6 +104,7 @@ h1{margin:0;font-size:20px;font-weight:700;letter-spacing:-.01em;overflow-wrap:a
     <label class="row"><span>Opp. voice</span><input type="range" id="vo" min="0" max="1" step="0.01" value="1"><span class="nv"><input class="num" type="number" id="voN" min="0" max="100" value="100" aria-label="Opponent voice volume percent">%</span></label>
     <label class="row"><span>Player voice</span><input type="range" id="vp" min="0" max="1" step="0.01" value="1"><span class="nv"><input class="num" type="number" id="vpN" min="0" max="100" value="100" aria-label="Player voice volume percent">%</span></label>
     <hr>
+    <label class="row sel" id="diffrow" hidden><span>Difficulty</span><select id="diff"></select></label>
     <label class="chk"><input type="checkbox" id="loopchk"> Loop</label>
     <label class="chk"><input type="checkbox" id="dupchk" checked> Mark stacked duplicates</label>
     <label class="row sel" title="How notes are split between opponent and player. Charts in the Psych 1.0 format (psych_v1) use lanes; older charts use mustHitSection."><span>Note sides</span><select id="rule"><option value="lane">By lane (Psych 1.0)</option><option value="section">By section (older Psych)</option></select></label>
@@ -121,7 +123,7 @@ const T={inst:null,vo:null,vp:null},vol={main:1,inst:1,vo:1,vp:1};
 let mT=-1,mW=0,lastOut=0,swapOwn=false,mirror=false,rule='lane',nsize=1,loopOn=false;
 /* Visual column 0-3 is the left group, 4-7 the right group. Normally opponent is left and player is right. */
 /* Psych 1.0 charts: lanes 0-3 are always the player. Older charts: it depends on mustHitSection. */
-const own=n=>rule==='lane'?n.raw<4:(n.raw<4)===n.mh;
+const own=n=>n.side?n.side==='p':(rule==='lane'?n.raw<4:(n.raw<4)===n.mh);
 const colOf=n=>{const b=own(n),pl=swapOwn?!b:b;return((mirror?!pl:pl)?4:0)+n.lane};
 let actx=null;
 
@@ -129,10 +131,64 @@ const tf=ms=>{ms=Math.max(0,ms);const m=Math.floor(ms/60000),s=(ms%60000)/1000;r
 const say=(t,err)=>{const s=$('#status');s.textContent=t;s.className=err?'err':''};
 const lb=(arr,f,k)=>{let lo=0,hi=arr.length;while(lo<hi){const m=(lo+hi)>>1;f(arr[m])<k?lo=m+1:hi=m}return lo};
 
+/* Codename Engine charts keep BPM in a separate meta.json, so it is estimated from the note timing. */
+function inferBpm(ts){
+  const u=[...new Set(ts.map(t=>Math.round(t*10)/10))].sort((a,b)=>a-b),bins=new Map();
+  for(let i=1;i<u.length;i++){const g=u[i]-u[i-1];if(g<40||g>2500)continue;const k=Math.round(g),b=bins.get(k)||{n:0,s:0};b.n++;b.s+=g;bins.set(k,b)}
+  const top=[...bins.values()].sort((a,b)=>b.n-a.n).slice(0,4).map(b=>b.s/b.n);let best=null;
+  for(const g of top)for(const m of[.25,.5,1,2,4]){
+    const beat=g*m,bpm=60000/beat;if(bpm<70||bpm>300)continue;
+    const step=beat/4;let ok=0;for(const t of u){const f=t/step;if(Math.abs(f-Math.round(f))<.08)ok++}
+    const sc=ok/u.length-Math.abs(Math.log(bpm/150))*.004;if(!best||sc>best.sc)best={bpm,sc}
+  }
+  return best?+best.bpm.toFixed(2):120;
+}
+function parseCN(d){
+  const map=new Map(),lines=d.strumLines||[];let dups=0,extraN=0;
+  lines.forEach((sl,li)=>{
+    const ty=+sl.type||0,side=ty===1?'p':'o';
+    (sl.notes||[]).forEach(n=>{
+      const t=+n.time,lane=+n.id;if(isNaN(t)||!(lane>=0&&lane<=3))return;
+      const k=Math.round(t)+'|'+lane+'|'+li,e=map.get(k);
+      if(e){e.dup++;dups++;return}
+      if(ty===2)extraN++;
+      map.set(k,{t,lane,raw:lane,mh:true,side,extra:ty===2,line:li,len:+n.sLen||0,dup:1});
+    });
+  });
+  if(!lines.length)throw new Error('No "strumLines" found in this Codename Engine chart.');
+  const notes=[...map.values()].sort((a,b)=>a.t-b.t);
+  const c={name:'Codename chart',raw:d,S:d,cn:true,fixed:true,notes,dups,extraN,lines:lines.length,
+    lastEnd:notes.length?Math.max(...notes.map(n=>n.t+n.len)):0,maxLen:Math.max(0,...notes.map(n=>n.len)),
+    bpm0:inferBpm(notes.map(n=>n.t)),speed0:+d.scrollSpeed||1};
+  c.bpm=c.bpm0;c.speed=c.speed0;layout(c);return c;
+}
+/* V-Slice charts: notes are {t,d,l,k} per difficulty. Lanes 0-3 are the player, 4-7 the opponent.
+   BPM lives in the separate metadata file, so it is estimated from the note timing. */
+function vsSpeed(d,diff){const s=d.scrollSpeed;if(s&&typeof s==='object'){if(+s[diff])return[+s[diff],diff];if(+s.default)return[+s.default,'default']}else if(+s)return[+s,null];return[1,diff]}
+function buildVS(c){
+  const map=new Map();let dups=0;
+  (c.raw.notes[c.diff]||[]).forEach(n=>{
+    const t=+n.t,lane=+n.d;if(isNaN(t)||!(lane>=0&&lane<=7))return;
+    const k=Math.round(t)+'|'+lane,e=map.get(k);
+    if(e){e.dup++;dups++;return}
+    map.set(k,{t,lane:lane%4,raw:lane,mh:true,side:lane<4?'p':'o',len:+n.l||0,dup:1});
+  });
+  c.notes=[...map.values()].sort((a,b)=>a.t-b.t);c.dups=dups;
+  c.lastEnd=c.notes.length?Math.max(...c.notes.map(n=>n.t+n.len)):0;c.maxLen=Math.max(0,...c.notes.map(n=>n.len));
+  c.bpm0=inferBpm(c.notes.map(n=>n.t));[c.speed0,c.speedKey]=vsSpeed(c.raw,c.diff);c.bpm=c.bpm0;c.speed=c.speed0;
+}
+function parseVS(d){
+  const diffs=Object.keys(d.notes).filter(k=>Array.isArray(d.notes[k]));
+  if(!diffs.length)throw new Error('No notes found in this V-Slice chart.');
+  const c={name:'V-Slice chart',raw:d,S:d,vs:true,fixed:true,diffs,diff:diffs.includes('normal')?'normal':diffs[0]};
+  buildVS(c);layout(c);return c;
+}
 function parse(d){
+  if(d.codenameChart===true||Array.isArray(d.strumLines))return parseCN(d);
+  if(d.notes&&typeof d.notes==='object'&&!Array.isArray(d.notes)&&Object.values(d.notes).some(Array.isArray))return parseVS(d);
   const S=(d.song&&typeof d.song==='object')?d.song:d;
   const name=typeof d.song==='string'?d.song:(S.song||'Untitled');
-  if(!Array.isArray(S.notes)||!S.notes.length)throw new Error('No "notes" sections found. This does not look like a Psych Engine chart.');
+  if(!Array.isArray(S.notes)||!S.notes.length)throw new Error('No "notes" sections found. This does not look like a Psych Engine, Codename Engine or V-Slice chart.');
   let bpm=+S.bpm||120,t0=0;const secs=[],map=new Map();let dups=0;
   S.notes.forEach((sec,i)=>{
     const beats=+sec.sectionBeats||(sec.lengthInSteps?sec.lengthInSteps/4:4);
@@ -154,6 +210,10 @@ function parse(d){
 }
 /* Rebuilds only the beat/section grid from the current BPM. Notes keep their timestamps. */
 function layout(c){
+  if(c.cn||c.vs){
+    const beat=60000/c.bpm,len=4*beat,n=Math.max(1,Math.ceil((c.lastEnd+1000)/len));
+    c.secs=[...Array(n)].map((_,i)=>({i,start:i*len,len,bpm:c.bpm,beats:4,beat,change:false}));c.end=n*len;return;
+  }
   let bpm=c.bpm,t0=0;
   c.secs=c.S.notes.map((sec,i)=>{
     const beats=+sec.sectionBeats||(sec.lengthInSteps?sec.lengthInSteps/4:4);
@@ -162,19 +222,31 @@ function layout(c){
   });
   c.end=Math.max(t0,c.lastEnd+1000);
 }
+function syncDiff(c){
+  const show=!!(c.vs&&c.diffs.length>1),sel=$('#diff');$('#diffrow').hidden=!show;
+  if(show){sel.textContent='';c.diffs.forEach(x=>{const o=document.createElement('option');o.value=o.textContent=x;sel.appendChild(o)});sel.value=c.diff}
+}
+function setTitle(c){
+  const t=$('#ttl');t.textContent=c.name;
+  const s=document.createElement('span');s.className='eng';s.textContent=' - '+(c.cn?'Codename Engine':c.vs?'V-Slice':'Psych Engine')+' Chart';t.appendChild(s);
+}
 function chartUi(){
-  const c=chart,ed=c.bpm!==c.bpm0||c.speed!==c.speed0;
-  $('#meta').textContent=`${+c.bpm.toFixed(3)} BPM, speed ${c.speed}, ${c.secs.length} sections, ${c.notes.length.toLocaleString()} notes${c.dups?`, ${c.dups} stacked duplicates hidden`:''}${ed?'. Edited, not saved yet':''}`;
+  const c=chart,nb=c.cn||c.vs,ed=(!nb&&c.bpm!==c.bpm0)||c.speed!==c.speed0;
+  const parts=[+c.bpm.toFixed(3)+' BPM'+(nb&&c.bpm===c.bpm0?' (estimated)':''),'speed '+c.speed,c.secs.length+(nb?' measures':' sections'),c.notes.length.toLocaleString()+' notes'];
+  if(c.cn){parts.push(c.lines+' strum lines');if(c.S.stage)parts.push('stage '+c.S.stage);if(c.extraN)parts.push(c.extraN+' notes on additional lines, shown faded')}
+  if(c.vs){parts.push('difficulty '+c.diff);if(c.raw.version)parts.push('chart version '+c.raw.version)}
+  if(c.dups)parts.push(c.dups+' stacked duplicates hidden');
+  $('#meta').textContent=parts.join(', ')+(ed?'. Edited, not saved yet':'');
   $('#sect').textContent=c.secs.length-1;$('#secn').max=c.secs.length-1;$('#seek').max=Math.round(c.end);dirty=true;
 }
 function save(){
   if(!chart)return;
   const out=JSON.parse(JSON.stringify(chart.raw)),S=(out.song&&typeof out.song==='object')?out.song:out;
-  if(chart.bpm!==chart.bpm0){S.bpm=chart.bpm;let b=chart.bpm;S.notes.forEach(sec=>{if(sec.changeBPM&&+sec.bpm)b=+sec.bpm;else sec.bpm=b})}
-  if(chart.speed!==chart.speed0)S.speed=chart.speed;
+  if(!(chart.cn||chart.vs)&&chart.bpm!==chart.bpm0){S.bpm=chart.bpm;let b=chart.bpm;S.notes.forEach(sec=>{if(sec.changeBPM&&+sec.bpm)b=+sec.bpm;else sec.bpm=b})}
+  if(chart.speed!==chart.speed0){if(chart.cn)out.scrollSpeed=chart.speed;else if(chart.vs){if(out.scrollSpeed&&typeof out.scrollSpeed==='object')out.scrollSpeed[chart.speedKey||chart.diff]=chart.speed;else out.scrollSpeed=chart.speed}else S.speed=chart.speed}
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out)],{type:'application/json'}));
   a.download=chart.file||'chart.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1500);
-  say(`Saved ${a.download}. Notes were not changed.`);
+  say(`Saved ${a.download}. Notes were not changed.${chart.cn||chart.vs?' This chart format does not store BPM, so only the note speed is saved.':''}`);
 }
 
 function curSec(){return Math.max(0,lb(chart.secs,s=>s.start,cur+.5)-1)}
@@ -271,10 +343,10 @@ function draw(){
   const lit=Array(8).fill(0),showDup=$('#dupchk').checked,N=chart.notes;
   for(let i=Math.max(0,lb(N,n=>n.t,tmin-chart.maxLen-60));i<N.length&&N[i].t<=tmax+60;i++){
     const n=N[i],col=colOf(n),cx=colX(col)+LW/2,y=yAt(n.t);
-    if(n.len>0){const h=n.len*zoom;ctx.globalAlpha=n.t+n.len<cur?.25:.55;ctx.fillStyle=COL[n.lane];ctx.fillRect(cx-6*nsize,y,12*nsize,h);ctx.globalAlpha=1}
+    if(n.len>0){const h=n.len*zoom;ctx.globalAlpha=(n.t+n.len<cur?.25:.55)*(n.extra?.6:1);ctx.fillStyle=COL[n.lane];ctx.fillRect(cx-6*nsize,y,12*nsize,h);ctx.globalAlpha=1}
     const past=n.t<cur-25;
     if(n.t<=cur){const e=cur-n.t-n.len;if(e<140)lit[col]=Math.max(lit[col],e<=0?1:1-e/140)}
-    arrow(cx,y,AS,n.lane,COL[n.lane],past?.4:1);
+    arrow(cx,y,AS,n.lane,COL[n.lane],(past?.4:1)*(n.extra?.55:1));
     if(showDup&&n.dup>1){ctx.beginPath();ctx.arc(cx+AS*.42,y-AS*.42,8*BS,0,7);ctx.fillStyle='#ff9a5c';ctx.fill();ctx.fillStyle='#14121a';ctx.textAlign='center';ctx.font=`700 ${10*BS}px system-ui,sans-serif`;ctx.fillText(n.dup,cx+AS*.42,y-AS*.42+3.5*BS);ctx.textAlign='left'}
   }
   for(let c=0;c<8;c++){const cx=colX(c)+LW/2,l=lit[c];arrow(cx,playY,AS,c%4,l>0?COL[c%4]:null,l>0?.35+.65*l:.8)}
@@ -303,7 +375,7 @@ function loadChart(file){
   const fr=new FileReader();
   fr.onload=()=>{try{
     const c=parse(JSON.parse(fr.result));pause();chart=c;cur=0;
-    c.file=file.name;rule=c.fixed?'lane':'section';$('#rule').value=rule;$('#ttl').textContent=c.name;chartUi();
+    c.file=file.name;if(c.cn||c.vs)c.name=file.name.replace(/\.json$/i,'').replace(c.vs?/-chart$/i:/$^/,'');rule=c.fixed?'lane':'section';$('#rule').value=rule;$('#rule').disabled=!!(c.cn||c.vs);syncDiff(c);setTitle(c);chartUi();
     $('#bpmIn').value=c.bpm;$('#spdIn').value=c.speed;
     $('#empty').hidden=true;slotOn('c',true);
     for(const id of['play','prev','next','secn','seek','bpmIn','spdIn','save','reset'])$('#'+id).disabled=false;
@@ -313,15 +385,15 @@ function loadChart(file){
 }
 const LBL={c:['Chart (.json)','Replace chart'],i:['Instrumental','Replace instrumental'],o:['Opponent voice','Replace opponent voice'],p:['Player voice','Replace player voice']};
 function slotOn(k,on){$('#b'+k).classList.toggle('on',on);$('#t'+k).textContent=LBL[k][on?1:0];$('#x'+k).hidden=!on}
-const okDiscard=()=>!chart||(chart.bpm===chart.bpm0&&chart.speed===chart.speed0)||confirm('Discard your unsaved BPM and note speed edits?');
+const okDiscard=()=>!chart||((chart.cn||chart.vs||chart.bpm===chart.bpm0)&&chart.speed===chart.speed0)||confirm('Discard your unsaved BPM and note speed edits?');
 function removeAudio(kind){
   const name=T[kind]?T[kind].name:'Audio';tok[kind]++;dropTrack(kind);slotOn(SL[kind],false);
   say(`${name} removed.${master()?'':' No audio loaded, so playback is silent.'}`);dirty=true;
 }
 function removeChart(){
   if(!chart||!okDiscard())return;pause();chart=null;cur=0;
-  $('#ttl').textContent='Chart visualizer';$('#meta').textContent='Load a Psych Engine chart (.json). Audio is optional.';
-  $('#empty').hidden=false;slotOn('c',false);
+  $('#ttl').textContent='Chart visualizer';$('#meta').textContent='Load a Psych Engine, Codename Engine or V-Slice chart (.json). Audio is optional.';
+  $('#empty').hidden=false;slotOn('c',false);$('#rule').disabled=false;$('#diffrow').hidden=true;
   for(const id of['play','prev','next','secn','seek','bpmIn','spdIn','save','reset'])$('#'+id).disabled=true;
   $('#time').textContent='00:00.00';$('#secn').value=0;$('#sect').textContent=0;$('#seek').value=0;
   $('#play').textContent='Play';$('#bpmIn').value='';$('#spdIn').value='';
@@ -370,6 +442,11 @@ $('#nzN').onchange=()=>setNsize(nsize);
 $('#loopchk').onchange=e=>{loopOn=e.target.checked};
 $('#dupchk').onchange=()=>dirty=true;
 $('#rule').onchange=e=>{rule=e.target.value;dirty=true};
+$('#diff').onchange=e=>{
+  if(!chart||!chart.vs)return;if(!okDiscard()){e.target.value=chart.diff;return}
+  chart.diff=e.target.value;buildVS(chart);layout(chart);cur=Math.min(cur,chart.end);
+  $('#bpmIn').value=chart.bpm;$('#spdIn').value=chart.speed;chartUi();
+};
 $('#swapchk').onchange=e=>{swapOwn=e.target.checked;dirty=true};
 $('#mirchk').onchange=e=>{mirror=e.target.checked;dirty=true};
 const VK={vm:'main',vi:'inst',vo:'vo',vp:'vp'};
