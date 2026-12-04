@@ -59,8 +59,31 @@ h1 .eng{font-size:14px;font-weight:500;color:var(--mut);white-space:nowrap}
 #menu .nv{display:flex;align-items:center;gap:4px;min-width:84px}
 #menu .row.sel select{grid-column:2/4;min-width:0}
 #menu .chk{display:flex;align-items:center;gap:8px;color:var(--fg)}
+#menu .cat{border-top:1px solid var(--ln);padding-top:6px}
+#menu summary{cursor:pointer;font-weight:650;color:var(--fg);padding:4px 0}
+#menu .body{display:grid;gap:12px;padding:8px 0 4px}
+#menu .row.wide>:nth-child(2){grid-column:2/4;min-width:0}
+#menu .cols{grid-column:2/4;display:flex;gap:6px;align-items:center}
+#menu input[type=color]{width:34px;height:28px;padding:0;border:1px solid var(--ln);border-radius:4px;background:none}
+#menu .btnrow{display:flex;gap:8px;flex-wrap:wrap}
+.row[data-tip]>span:first-child::after,.chk[data-tip]::after{content:" ⓘ";opacity:.45}
+#ssearch,.pop input[type=text],.pop select,#menu input[type=text],#menu select{background:var(--bg);color:var(--fg);border:1px solid var(--ln);border-radius:4px;padding:5px 8px;font:inherit;min-width:0}
+#ssearch,.pop input[type=text],.pop select{width:100%}
+#tip{position:fixed;z-index:20;max-width:260px;padding:8px 10px;background:#0b0a10;color:var(--fg);border:1px solid var(--ln);border-radius:6px;font-size:13px;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+#tip[hidden]{display:none}
+.tools{grid-column:1;display:flex;gap:8px;flex-wrap:wrap}
+.pop{position:absolute;left:18px;bottom:calc(100% + 8px);width:min(420px,calc(100vw - 24px));max-height:calc(100vh - 140px);overflow:auto;display:grid;gap:10px;padding:14px 16px;background:var(--panel);border:1px solid var(--ln);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.45);z-index:5}
+.pop[hidden]{display:none}
+.pop h3{margin:0;font-size:14px}
+.res{display:grid;gap:4px;max-height:260px;overflow:auto}
+.res .sbtn{text-align:left;padding:4px 10px;font-weight:500;font-variant-numeric:tabular-nums}
+.bmrow{display:grid;grid-template-columns:auto 1fr auto;gap:6px;align-items:center}
+.st{display:grid;grid-template-columns:1fr auto;gap:6px 16px;margin:0;font-variant-numeric:tabular-nums}.st dt{color:var(--mut)}.st dd{margin:0;text-align:right}
+#strips canvas{display:block;width:100%;cursor:pointer;border-top:1px solid var(--ln)}
+#strips canvas[hidden]{display:none}
+#ov{height:40px}#dn{height:84px}
 #menu hr{border:0;border-top:1px solid var(--ln);width:100%;margin:2px 0}
-@media(max-width:820px){#bar{grid-template-columns:1fr}.mid,.menubtn{grid-column:1}.menubtn{justify-self:stretch}#menu{right:12px}}
+@media(max-width:820px){#bar{grid-template-columns:1fr}.mid,.menubtn,.tools{grid-column:1}.menubtn{justify-self:stretch}#menu{right:12px}}
 #bar input[type=range]{accent-color:var(--acc)}
 #seek{flex:1 1 260px;min-width:160px}
 </style>
@@ -86,7 +109,10 @@ h1 .eng{font-size:14px;font-weight:500;color:var(--mut);white-space:nowrap}
   <canvas id="cv" aria-label="Chart notes"></canvas>
   <div id="empty"><div><b>No chart loaded</b>Drop a chart .json here, plus optional instrumental and voices audio files.<br>Names with “opponent” go to the opponent voice column. Other “voice” files, including a single Voices file, go to the player voice column.</div></div>
 </div>
+<div id="strips"><canvas id="ov" aria-label="Song overview, click to jump" hidden></canvas><canvas id="dn" aria-label="Note density graph, click to jump" hidden></canvas></div>
+<div id="tip" hidden></div>
 <footer id="bar">
+  <div class="tools"><button class="sbtn" id="bsearch">Search</button><button class="sbtn" id="bbm">Bookmarks</button><button class="sbtn" id="bwarn">Warnings</button><button class="sbtn" id="bstat">Stats</button></div>
   <div class="mid">
     <button id="play" disabled>Play</button>
     <div class="grp"><button id="prev" disabled aria-label="Previous section" style="min-width:0;padding:6px 10px">‹</button>section <input id="secn" type="number" min="0" value="0" disabled> / <span id="sect">0</span><button id="next" disabled aria-label="Next section" style="min-width:0;padding:6px 10px">›</button></div>
@@ -94,22 +120,61 @@ h1 .eng{font-size:14px;font-weight:500;color:var(--mut);white-space:nowrap}
     <input type="range" id="seek" min="0" max="1" step="1" value="0" disabled aria-label="Position">
   </div>
   <button id="menubtn" class="menubtn" aria-haspopup="true" aria-expanded="false" aria-controls="menu">Settings ▾</button>
+    <div id="psearch" class="pop" hidden><h3>Find notes</h3>
+    <input type="text" id="sq_t" placeholder="Time (m:ss.ss or seconds) to find the nearest notes">
+    <select id="sq_d"><option value="">Any direction</option><option value="0">Left</option><option value="1">Down</option><option value="2">Up</option><option value="3">Right</option></select>
+    <select id="sq_s"><option value="">Either side</option><option value="p">Player</option><option value="o">Opponent</option></select>
+    <label class="chk"><input type="checkbox" id="sq_h"> Hold notes only</label>
+    <div id="sres" class="res"></div></div>
+  <div id="pbm" class="pop" hidden></div>
+  <div id="pwarn" class="pop" hidden></div>
+  <div id="pstat" class="pop" hidden></div>
   <div id="menu" hidden role="group" aria-label="Settings">
-    <label class="row"><span>Speed</span><input type="range" id="rate" min="0.1" max="3" step="0.05" value="1"><span class="nv"><input class="num" type="number" id="rateN" min="0.1" max="3" step="0.05" value="1" aria-label="Speed multiplier">×</span></label>
-    <label class="row"><span>Zoom</span><input type="range" id="zoom" min="0.1" max="2" step="0.01" value="0.5"><span class="nv"><input class="num" type="number" id="zoomN" min="10" max="500" step="any" value="100" aria-label="Zoom percent">%</span></label>
-    <label class="row"><span>Note size</span><input type="range" id="nz" min="0.5" max="3" step="0.05" value="1"><span class="nv"><input class="num" type="number" id="nzN" min="0.5" max="3" step="0.05" value="1" aria-label="Note size multiplier">×</span></label>
-    <hr>
-    <label class="row"><span>Main</span><input type="range" id="vm" min="0" max="1" step="0.01" value="1"><span class="nv"><input class="num" type="number" id="vmN" min="0" max="100" value="100" aria-label="Main volume percent">%</span></label>
-    <label class="row"><span>Instrumental</span><input type="range" id="vi" min="0" max="1" step="0.01" value="1"><span class="nv"><input class="num" type="number" id="viN" min="0" max="100" value="100" aria-label="Instrumental volume percent">%</span></label>
-    <label class="row"><span>Opp. voice</span><input type="range" id="vo" min="0" max="1" step="0.01" value="1"><span class="nv"><input class="num" type="number" id="voN" min="0" max="100" value="100" aria-label="Opponent voice volume percent">%</span></label>
-    <label class="row"><span>Player voice</span><input type="range" id="vp" min="0" max="1" step="0.01" value="1"><span class="nv"><input class="num" type="number" id="vpN" min="0" max="100" value="100" aria-label="Player voice volume percent">%</span></label>
-    <hr>
-    <label class="row sel" id="diffrow" hidden><span>Difficulty</span><select id="diff"></select></label>
-    <label class="chk"><input type="checkbox" id="loopchk"> Loop</label>
-    <label class="chk"><input type="checkbox" id="dupchk" checked> Mark stacked duplicates</label>
-    <label class="row sel" title="How notes are split between opponent and player. Charts in the Psych 1.0 format (psych_v1) use lanes; older charts use mustHitSection."><span>Note sides</span><select id="rule"><option value="lane">By lane (Psych 1.0)</option><option value="section">By section (older Psych)</option></select></label>
-    <label class="chk" title="Moves every note to the other side. Use it when a mod charts the opponent and player the wrong way round."><input type="checkbox" id="swapchk"> Swap opponent/player notes</label>
-    <label class="chk" title="Puts the player columns on the left and the opponent columns on the right, like mods that swap the strum positions."><input type="checkbox" id="mirchk"> Mirror sides</label>
+  <input type="search" id="ssearch" placeholder="Search settings…" aria-label="Search settings">
+<details class="cat" open><summary>General</summary><div class="body">
+<label class="srow chk" data-k="save storage persist" data-tip="Saves your settings, shortcuts and bookmarks in this browser so they are back next time."><input type="checkbox" id="remchk" checked> Remember settings between sessions</label>
+<label class="srow row wide" data-k="presets save load" data-tip="Load a saved set of settings, or save the current ones under a name."><span>Presets</span><select id="preset"></select></label>
+<div class="srow btnrow"><button class="sbtn" id="psave">Save preset…</button><button class="sbtn" id="pdel">Delete preset</button><button class="sbtn" id="rstall">Reset to defaults</button></div>
+</div></details>
+<details class="cat"><summary>Appearance</summary><div class="body">
+<label class="srow row" data-k="default size" data-tip="How far apart notes are vertically."><span>Zoom</span><input type="range" id="zoom" min="0.1" max="2" step="0.01" value="0.5"><span class="nv"><input class="num" type="number" id="zoomN" min="10" max="500" step="any" value="100" aria-label="Zoom percent">%</span></label>
+<label class="srow row" data-k="default arrow" data-tip="Scales the arrows and the width of each lane."><span>Note size</span><input type="range" id="nz" min="0.5" max="3" step="0.05" value="1"><span class="nv"><input class="num" type="number" id="nzN" min="0.5" max="3" step="0.05" value="1" aria-label="Note size multiplier">×</span></label>
+<div class="srow row" data-k="lane colors colours arrows" data-tip="Pick a colour for each lane. Colours are saved with your settings and presets."><span>Lane colors</span><span class="cols"><input type="color" id="lc0" aria-label="Left lane color"><input type="color" id="lc1" aria-label="Down lane color"><input type="color" id="lc2" aria-label="Up lane color"><input type="color" id="lc3" aria-label="Right lane color"><button class="sbtn" id="lcreset">Reset</button></span></div>
+</div></details>
+<details class="cat"><summary>Audio</summary><div class="body">
+<label class="srow row" data-k="volume" data-tip=""><span>Main</span><input type="range" id="vm" min="0" max="1" step="0.01" value="1"><span class="nv"><input class="num" type="number" id="vmN" min="0" max="100" step="1" value="100" aria-label="Main volume percent">%</span></label>
+<label class="srow row" data-k="volume" data-tip=""><span>Instrumental</span><input type="range" id="vi" min="0" max="1" step="0.01" value="1"><span class="nv"><input class="num" type="number" id="viN" min="0" max="100" step="1" value="100" aria-label="Instrumental volume percent">%</span></label>
+<label class="srow row" data-k="volume" data-tip=""><span>Opp. voice</span><input type="range" id="vo" min="0" max="1" step="0.01" value="1"><span class="nv"><input class="num" type="number" id="voN" min="0" max="100" step="1" value="100" aria-label="Opponent voice volume percent">%</span></label>
+<label class="srow row" data-k="volume" data-tip=""><span>Player voice</span><input type="range" id="vp" min="0" max="1" step="0.01" value="1"><span class="nv"><input class="num" type="number" id="vpN" min="0" max="100" step="1" value="100" aria-label="Player voice volume percent">%</span></label>
+<label class="srow row" data-k="sync delay latency" data-tip="Positive plays the audio later than the chart, negative plays it earlier. Use it to fine-tune sync."><span>Audio offset</span><input type="range" id="aoff" min="-500" max="500" step="1" value="0"><span class="nv"><input class="num" type="number" id="aoffN" min="-500" max="500" step="1" value="0" aria-label="Audio offset in milliseconds">ms</span></label>
+</div></details>
+<details class="cat"><summary>Playback</summary><div class="body">
+<label class="srow row" data-k="default tempo" data-tip="Playback speed. Pitch follows speed."><span>Speed</span><input type="range" id="rate" min="0.1" max="3" step="0.05" value="1"><span class="nv"><input class="num" type="number" id="rateN" min="0.1" max="3" step="0.05" value="1" aria-label="Speed multiplier">×</span></label>
+<label class="srow chk" data-k="repeat" data-tip="Repeat the song when it ends, or only the section between loop start and loop end if both are set."><input type="checkbox" id="loopchk"> Loop</label>
+<label class="srow row wide" data-k="loop start a" data-tip="Loop start time, as m:ss.ss or seconds."><span>Loop start</span><span class="cols" style="grid-column:auto"><input type="text" id="la" placeholder="m:ss.ss" size="9"><button class="sbtn" id="lan">Now</button></span></label>
+<label class="srow row wide" data-k="loop end b" data-tip="Loop end time, as m:ss.ss or seconds."><span>Loop end</span><span class="cols" style="grid-column:auto"><input type="text" id="lb" placeholder="m:ss.ss" size="9"><button class="sbtn" id="lbn">Now</button><button class="sbtn" id="lclear">Clear</button></span></label>
+</div></details>
+<details class="cat"><summary>Chart display</summary><div class="body">
+<label class="row sel srow" id="diffrow" hidden><span>Difficulty</span><select id="diff"></select></label>
+<label class="row sel srow" data-k="side owner" title="How notes are split between opponent and player. Charts in the Psych 1.0 format (psych_v1) use lanes; older charts use mustHitSection."><span>Note sides</span><select id="rule"><option value="lane">By lane (Psych 1.0)</option><option value="section">By section (older Psych)</option></select></label>
+<label class="srow chk" data-k="" data-tip="Moves every note to the other side. Use it when a mod charts the opponent and player the wrong way round."><input type="checkbox" id="swapchk"> Swap opponent/player notes</label>
+<label class="srow chk" data-k="" data-tip="Puts the player columns on the left and the opponent columns on the right, like mods that swap the strum positions."><input type="checkbox" id="mirchk"> Mirror sides</label>
+<label class="srow chk" data-k="" data-tip="Shows a count badge on notes that are stacked on top of each other."><input type="checkbox" id="dupchk" checked> Mark stacked duplicates</label>
+<label class="srow chk" data-k="" data-tip="Shows the section or measure lines and their numbers."><input type="checkbox" id="secchk" checked> Section markers</label>
+<label class="srow chk" data-k="" data-tip="Shows the faint line on every beat."><input type="checkbox" id="beatchk" checked> Beat lines</label>
+<label class="srow chk" data-k="" data-tip="Writes L, D, U or R on each note."><input type="checkbox" id="lblchk"> Note labels</label>
+<label class="srow chk" data-k="minimap map" data-tip="Shows the whole chart as a strip above the controls. Click it to jump."><input type="checkbox" id="ovchk" checked> Song overview</label>
+</div></details>
+<details class="cat"><summary>Analysis</summary><div class="body">
+<label class="srow chk" data-k="graph chart" data-tip="Shows how many notes occur each second across the whole song. Click it to jump."><input type="checkbox" id="denchk"> Note density graph</label>
+<label class="srow chk" data-k="unusual pattern misplaced off grid warning" data-tip="Marks notes that sit slightly away from the nearest grid square: a dashed box around the note, a bar where the square is, and the offset in milliseconds. It only warns and never changes the chart."><input type="checkbox" id="warnchk"> Highlight misplaced notes</label>
+<label class="srow row wide" data-k="misplaced grid" data-tip="The grid a note should sit on. 1/16 is the normal square, 4 per beat."><span>Grid</span><select id="wdiv"><option value="8">1/8</option><option value="12">1/12 (triplets)</option><option value="16" selected>1/16</option><option value="24">1/24</option><option value="32">1/32</option></select></label>
+<label class="srow row wide" data-k="misplaced reference drift" data-tip="Local compares each note with the notes around it, so a slow drift or a section shifted by a few milliseconds is ignored. Exact compares every note with the perfect grid."><span>Compare to</span><select id="wref"><option value="local">Local grid (ignores drift)</option><option value="exact">Exact grid</option></select></label>
+<label class="srow row" data-k="misplaced tolerance" data-tip="How far a note must be from its grid square, in milliseconds, before it is flagged."><span>Tolerance</span><input type="range" id="wtol" min="1" max="30" step="1" value="3"><span class="nv"><input class="num" type="number" id="wtolN" min="1" max="30" step="1" value="3" aria-label="Tolerance in milliseconds">ms</span></label>
+</div></details>
+<details class="cat"><summary>Controls</summary><div class="body">
+<div id="keys" class="body"></div><div class="srow btnrow"><button class="sbtn" id="keyreset">Reset shortcuts</button></div>
+</div></details>
   </div>
 </footer>
 <script>
@@ -120,7 +185,7 @@ const cv=$('#cv'),ctx=cv.getContext('2d');
 let chart=null,cur=0,playing=false,dirty=true,zoom=.5,rate=1,base=0,pt0=0,useClock=true,dpr=1;
 const KS=['inst','vo','vp'],SL={inst:'i',vo:'o',vp:'p'};
 const T={inst:null,vo:null,vp:null},vol={main:1,inst:1,vo:1,vp:1};
-let mT=-1,mW=0,lastOut=0,swapOwn=false,mirror=false,rule='lane',nsize=1,loopOn=false;
+let mT=-1,mW=0,lastOut=0,swapOwn=false,mirror=false,rule='lane',nsize=1,loopOn=false,aOff=0,loopA=null,loopB=null,showSec=true,showBeat=true,showLbl=false,geo={playY:100,HD:34},showWarn=false,wDiv=16,wTol=3,wRef='local',WARN=[],warnKey='';
 /* Visual column 0-3 is the left group, 4-7 the right group. Normally opponent is left and player is right. */
 /* Psych 1.0 charts: lanes 0-3 are always the player. Older charts: it depends on mustHitSection. */
 const own=n=>n.side?n.side==='p':(rule==='lane'?n.raw<4:(n.raw<4)===n.mh);
@@ -131,6 +196,14 @@ const tf=ms=>{ms=Math.max(0,ms);const m=Math.floor(ms/60000),s=(ms%60000)/1000;r
 const say=(t,err)=>{const s=$('#status');s.textContent=t;s.className=err?'err':''};
 const lb=(arr,f,k)=>{let lo=0,hi=arr.length;while(lo<hi){const m=(lo+hi)>>1;f(arr[m])<k?lo=m+1:hi=m}return lo};
 
+/* BPM display rule: .09 or lower rounds down to the whole number, .90 or higher rounds up to the next one,
+   otherwise it is rounded to 1 decimal (119.86 -> 119.9, 119.84 -> 119.8), except a 5 in the 2nd decimal stays (119.85). */
+function snapBpm(v){
+  v=+(+v).toFixed(2);const w=Math.floor(v),f=Math.round((v-w)*100);
+  if(f<=9)return w;if(f>=90)return w+1;
+  if(f%10===5)return v;
+  return +(Math.round(v*10)/10).toFixed(1);
+}
 /* Codename Engine charts keep BPM in a separate meta.json, so it is estimated from the note timing. */
 function inferBpm(ts){
   const u=[...new Set(ts.map(t=>Math.round(t*10)/10))].sort((a,b)=>a-b),bins=new Map();
@@ -141,7 +214,7 @@ function inferBpm(ts){
     const step=beat/4;let ok=0;for(const t of u){const f=t/step;if(Math.abs(f-Math.round(f))<.08)ok++}
     const sc=ok/u.length-Math.abs(Math.log(bpm/150))*.004;if(!best||sc>best.sc)best={bpm,sc}
   }
-  return best?+best.bpm.toFixed(2):120;
+  return best?snapBpm(best.bpm):120;
 }
 function parseCN(d){
   const map=new Map(),lines=d.strumLines||[];let dups=0,extraN=0;
@@ -232,7 +305,7 @@ function setTitle(c){
 }
 function chartUi(){
   const c=chart,nb=c.cn||c.vs,ed=(!nb&&c.bpm!==c.bpm0)||c.speed!==c.speed0;
-  const parts=[+c.bpm.toFixed(3)+' BPM'+(nb&&c.bpm===c.bpm0?' (estimated)':''),'speed '+c.speed,c.secs.length+(nb?' measures':' sections'),c.notes.length.toLocaleString()+' notes'];
+  const parts=[snapBpm(c.bpm)+' BPM'+(nb&&c.bpm===c.bpm0?' (estimated)':''),'speed '+c.speed,c.secs.length+(nb?' measures':' sections'),c.notes.length.toLocaleString()+' notes'];
   if(c.cn){parts.push(c.lines+' strum lines');if(c.S.stage)parts.push('stage '+c.S.stage);if(c.extraN)parts.push(c.extraN+' notes on additional lines, shown faded')}
   if(c.vs){parts.push('difficulty '+c.diff);if(c.raw.version)parts.push('chart version '+c.raw.version)}
   if(c.dups)parts.push(c.dups+' stacked duplicates hidden');
@@ -264,11 +337,12 @@ function killSrc(tr){if(tr&&tr.src){tr.src.onended=null;try{tr.src.stop()}catch(
 function dropTrack(kind){const tr=T[kind];if(!tr)return;killSrc(tr);try{tr.gain.disconnect()}catch(e){}T[kind]=null}
 function startTrack(k,when){
   const tr=T[k];if(!tr)return;
-  const off=(startPos+(when-startCtx)*rate*1000)/1000;
+  let off=(startPos+(when-startCtx)*rate*1000-aOff)/1000,w=when;
+  if(off<0){w=when-off/rate;off=0}
   if(off>=tr.buf.duration)return;
   const src=actx.createBufferSource(),g=gen;src.buffer=tr.buf;src.playbackRate.value=rate;src.connect(tr.gain);
   src.onended=()=>{if(g===gen&&playing&&loopOn&&tr===longest())restart()};
-  tr.src=src;src.start(when,off);
+  tr.src=src;src.start(w,off);
 }
 function stopSources(){gen++;for(const k of KS)killSrc(T[k])}
 function startSources(){const ac=ctxA(),when=ac.currentTime+.03;startCtx=when;startPos=cur;for(const k of KS)startTrack(k,when)}
@@ -317,7 +391,7 @@ function arrow(x,y,s,lane,fill,alpha){
 function wave(tr,x,w,HD,H,playY,color){
   ctx.fillStyle='rgba(255,255,255,.03)';ctx.fillRect(x,HD,w,H-HD);
   if(!tr||!tr.peaks)return;ctx.fillStyle=color;const p=tr.peaks;ctx.beginPath();
-  for(let y=HD;y<H;y++){const t=cur+(y-playY)/zoom;if(t<0)continue;const v=p[Math.floor(t/5)];if(v===undefined)continue;const hw=v/tr.max*w*.48;ctx.rect(x+w/2-hw,y,hw*2,1)}
+  for(let y=HD;y<H;y++){const t=cur-aOff+(y-playY)/zoom;if(t<0)continue;const v=p[Math.floor(t/5)];if(v===undefined)continue;const hw=v/tr.max*w*.48;ctx.rect(x+w/2-hw,y,hw*2,1)}
   ctx.fill();
 }
 function draw(){
@@ -325,7 +399,7 @@ function draw(){
   if(!chart)return;
   const HD=34,playY=HD+(H-HD)*.2,LW=54*nsize,AS=40*nsize,BS=Math.max(1,nsize),wfW=72,gap=14,SEP=96,gridW=LW*8+SEP;
   const x0=Math.max(8,(W-(wfW*3+gap*3+gridW+70))/2),gx=x0+wfW*3+gap*3,gr=gx+gridW;
-  const colX=c=>gx+c*LW+(c>=4?SEP:0);
+  const colX=c=>gx+c*LW+(c>=4?SEP:0);geo.playY=playY;geo.HD=HD;
   const tAt=y=>cur+(y-playY)/zoom,yAt=t=>playY+(t-cur)*zoom,tmin=tAt(HD),tmax=tAt(H);
   ctx.font='600 12px "Avenir Next","Segoe UI",system-ui,sans-serif';ctx.textAlign='center';ctx.fillStyle='#9c98aa';
   ctx.fillText('Instrumental',x0+wfW/2,22);ctx.fillText('Opp. voice',x0+wfW+gap+wfW/2,22);ctx.fillText('Player voice',x0+(wfW+gap)*2+wfW/2,22);
@@ -336,19 +410,24 @@ function draw(){
   ctx.fillStyle='rgba(255,255,255,.12)';for(let c=0;c<8;c++){ctx.fillRect(colX(c),HD,1,H-HD);if(c===3||c===7)ctx.fillRect(colX(c)+LW,HD,1,H-HD)}
   const S=chart.secs,s0=Math.max(0,lb(S,s=>s.start,tmin)-1),curI=curSec();ctx.textAlign='left';
   for(let i=s0;i<S.length&&S[i].start<=tmax;i++){const s=S[i];
-    for(let b=1;b<s.beats;b++){const y=Math.round(yAt(s.start+b*s.beat))+.5;ctx.fillStyle='rgba(255,255,255,.09)';ctx.fillRect(gx,y,LW*4,1);ctx.fillRect(colX(4),y,LW*4,1)}
-    const y=Math.round(yAt(s.start));ctx.fillStyle=i===curI?'#46bff0':'rgba(255,255,255,.45)';ctx.fillRect(x0,y,gr-x0,i===curI?2:1);
-    ctx.fillText(s.change?`${i}  ${+s.bpm.toFixed(1)} BPM`:String(i),gr+10,y+14);
+    if(showBeat)for(let b=1;b<s.beats;b++){const y=Math.round(yAt(s.start+b*s.beat))+.5;ctx.fillStyle='rgba(255,255,255,.09)';ctx.fillRect(gx,y,LW*4,1);ctx.fillRect(colX(4),y,LW*4,1)}
+    if(showSec){const y=Math.round(yAt(s.start));ctx.fillStyle=i===curI?'#46bff0':'rgba(255,255,255,.45)';ctx.fillRect(x0,y,gr-x0,i===curI?2:1);
+    ctx.fillText(s.change?`${i}  ${snapBpm(s.bpm)} BPM`:String(i),gr+10,y+14)}
   }
-  const lit=Array(8).fill(0),showDup=$('#dupchk').checked,N=chart.notes;
+  if(showWarn)getWarn();const lit=Array(8).fill(0),showDup=$('#dupchk').checked,N=chart.notes;
   for(let i=Math.max(0,lb(N,n=>n.t,tmin-chart.maxLen-60));i<N.length&&N[i].t<=tmax+60;i++){
     const n=N[i],col=colOf(n),cx=colX(col)+LW/2,y=yAt(n.t);
     if(n.len>0){const h=n.len*zoom;ctx.globalAlpha=(n.t+n.len<cur?.25:.55)*(n.extra?.6:1);ctx.fillStyle=COL[n.lane];ctx.fillRect(cx-6*nsize,y,12*nsize,h);ctx.globalAlpha=1}
     const past=n.t<cur-25;
     if(n.t<=cur){const e=cur-n.t-n.len;if(e<140)lit[col]=Math.max(lit[col],e<=0?1:1-e/140)}
     arrow(cx,y,AS,n.lane,COL[n.lane],(past?.4:1)*(n.extra?.55:1));
+    if(showLbl){ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font=`700 ${12*BS}px system-ui,sans-serif`;ctx.fillText('LDUR'[n.lane],cx,y+4*BS);ctx.textAlign='left'}
+    if(showWarn&&n.w){const gy=yAt(n.t-n.w);ctx.save();ctx.strokeStyle='#ffd54a';ctx.lineWidth=2;ctx.setLineDash([4,3]);ctx.strokeRect(cx-AS/2-3,y-AS/2-3,AS+6,AS+6);ctx.setLineDash([]);ctx.fillStyle='#ffd54a';ctx.fillRect(cx-AS/2,gy-1,AS,2);ctx.font='600 11px system-ui,sans-serif';ctx.textAlign='left';ctx.fillText((n.w>0?'+':'')+n.w.toFixed(0)+' ms',cx+AS/2+6,y+4);ctx.restore()}
     if(showDup&&n.dup>1){ctx.beginPath();ctx.arc(cx+AS*.42,y-AS*.42,8*BS,0,7);ctx.fillStyle='#ff9a5c';ctx.fill();ctx.fillStyle='#14121a';ctx.textAlign='center';ctx.font=`700 ${10*BS}px system-ui,sans-serif`;ctx.fillText(n.dup,cx+AS*.42,y-AS*.42+3.5*BS);ctx.textAlign='left'}
   }
+  ctx.font='700 12px system-ui,sans-serif';
+  for(const m of[[loopA,'A','#58d46f'],[loopB,'B','#f2606b']])if(m[0]!=null){const y=yAt(m[0]);ctx.fillStyle=m[2];ctx.fillRect(x0,y,gr-x0,2);ctx.fillText('Loop '+m[1],gr+10,y-4)}
+  for(const m of BM){const y=yAt(m.t);if(y>HD-10&&y<H+10){ctx.fillStyle='#f0a04b';ctx.fillRect(x0,y,gr-x0,1);ctx.fillText('⚑ '+m.name,x0+4,y-4)}}
   for(let c=0;c<8;c++){const cx=colX(c)+LW/2,l=lit[c];arrow(cx,playY,AS,c%4,l>0?COL[c%4]:null,l>0?.35+.65*l:.8)}
   ctx.fillStyle='rgba(255,255,255,.55)';ctx.fillRect(x0,Math.round(playY)-1,gr-x0,1);
   ctx.restore();
@@ -362,8 +441,9 @@ function hud(){
 }
 function frame(){
   if(chart){
-    if(playing){cur=time();if(cur>=chart.end){if(loopOn)restart();else{cur=chart.end;pause()}}}
-    if(playing||dirty){draw();hud();dirty=false}
+    if(playing){cur=time();if(loopOn&&loopA!=null&&loopB!=null&&loopB>loopA&&cur>=loopB){seek(loopA);cur=loopA}
+    if(cur>=chart.end){if(loopOn)restart();else{cur=chart.end;pause()}}}
+    if(playing||dirty){draw();hud();drawStrips();dirty=false}
   }
   requestAnimationFrame(frame);
 }
@@ -375,7 +455,7 @@ function loadChart(file){
   const fr=new FileReader();
   fr.onload=()=>{try{
     const c=parse(JSON.parse(fr.result));pause();chart=c;cur=0;
-    c.file=file.name;if(c.cn||c.vs)c.name=file.name.replace(/\.json$/i,'').replace(c.vs?/-chart$/i:/$^/,'');rule=c.fixed?'lane':'section';$('#rule').value=rule;$('#rule').disabled=!!(c.cn||c.vs);syncDiff(c);setTitle(c);chartUi();
+    c.file=file.name;if(c.cn||c.vs)c.name=file.name.replace(/\.json$/i,'').replace(c.vs?/-chart$/i:/$^/,'');rule=c.fixed?'lane':'section';$('#rule').value=rule;$('#rule').disabled=!!(c.cn||c.vs);syncDiff(c);setTitle(c);chartUi();loadBm();stripsVis();
     $('#bpmIn').value=c.bpm;$('#spdIn').value=c.speed;
     $('#empty').hidden=true;slotOn('c',true);
     for(const id of['play','prev','next','secn','seek','bpmIn','spdIn','save','reset'])$('#'+id).disabled=false;
@@ -393,7 +473,7 @@ function removeAudio(kind){
 function removeChart(){
   if(!chart||!okDiscard())return;pause();chart=null;cur=0;
   $('#ttl').textContent='Chart visualizer';$('#meta').textContent='Load a Psych Engine, Codename Engine or V-Slice chart (.json). Audio is optional.';
-  $('#empty').hidden=false;slotOn('c',false);$('#rule').disabled=false;$('#diffrow').hidden=true;
+  $('#empty').hidden=false;slotOn('c',false);$('#rule').disabled=false;$('#diffrow').hidden=true;BM=[];stripsVis();
   for(const id of['play','prev','next','secn','seek','bpmIn','spdIn','save','reset'])$('#'+id).disabled=true;
   $('#time').textContent='00:00.00';$('#secn').value=0;$('#sect').textContent=0;$('#seek').value=0;
   $('#play').textContent='Play';$('#bpmIn').value='';$('#spdIn').value='';
@@ -431,7 +511,7 @@ function setMenu(o){mn.hidden=!o;mb.setAttribute('aria-expanded',String(o))}
 mb.onclick=()=>setMenu(mn.hidden);
 addEventListener('pointerdown',e=>{if(!mn.hidden&&!mn.contains(e.target)&&!mb.contains(e.target))setMenu(false)});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!mn.hidden){setMenu(false);mb.focus()}});
-function setZoom(z,skipNum){zoom=Math.max(.05,Math.min(2.5,z));$('#zoom').value=zoom;if(!skipNum)$('#zoomN').value=Math.round(zoom/.5*100);dirty=true}
+function setZoom(z,skipNum){zoom=Math.max(.05,Math.min(2.5,z));$('#zoom').value=zoom;if(!skipNum)$('#zoomN').value=Math.round(zoom/.5*100);dirty=true;saveSoon()}
 $('#zoom').oninput=e=>setZoom(+e.target.value);
 $('#zoomN').oninput=e=>{const v=parseFloat(e.target.value);if(v>=10&&v<=500)setZoom(v/100*.5,true)};
 $('#zoomN').onchange=()=>setZoom(zoom);
@@ -466,19 +546,198 @@ cv.addEventListener('wheel',e=>{e.preventDefault();if(!chart)return;
   if(e.ctrlKey)setZoom(zoom*(e.deltaY>0?.92:1.08))
   else seek((playing?time():cur)+e.deltaY/zoom*.6)},{passive:false});
 let drag=null;
-cv.addEventListener('pointerdown',e=>{if(!chart)return;cv.setPointerCapture(e.pointerId);drag={y:e.clientY,was:playing};pause()});
+cv.addEventListener('pointerdown',e=>{if(!chart)return;if(e.altKey){e.preventDefault();addBm(cur+(e.offsetY-geo.playY)/zoom);return}cv.setPointerCapture(e.pointerId);drag={y:e.clientY,was:playing};pause()});
 cv.addEventListener('pointermove',e=>{if(!drag)return;seek(cur-(e.clientY-drag.y)/zoom);drag.y=e.clientY});
 const endDrag=()=>{if(drag&&drag.was)play();drag=null};
 cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',endDrag);
+
+/* ================= settings, shortcuts, panels, strips ================= */
+const DEFCOL=['#c24b99','#1fd0f2','#12fa05','#f9393f'];
+const DEF={remember:true,zoom:.5,nsize:1,rate:1,aoff:0,vm:1,vi:1,vo:1,vp:1,loop:false,dup:true,swap:false,mirror:false,sec:true,beat:true,lbl:false,ov:true,den:false,warn:false,wdiv:16,wtol:3,wref:'local',colors:DEFCOL};
+const DEF_KEYS={play:'Space',restart:'KeyR',loop:'KeyL',prev:'ArrowLeft',next:'ArrowRight',up:'ArrowUp',down:'ArrowDown',zin:'Equal',zout:'Minus',setA:'BracketLeft',setB:'BracketRight',bookmark:'KeyB',search:'KeyF'};
+const ACT={play:['Play / pause',()=>toggle()],restart:['Back to start',()=>seek(0)],loop:['Toggle loop',()=>$('#loopchk').click()],prev:['Previous section',()=>prevSec()],next:['Next section',()=>nextSec()],up:['Scroll up',()=>seek(cur-250)],down:['Scroll down',()=>seek(cur+250)],zin:['Zoom in',()=>setZoom(zoom*1.1)],zout:['Zoom out',()=>setZoom(zoom/1.1)],setA:['Set loop start',()=>setLoop('a')],setB:['Set loop end',()=>setLoop('b')],bookmark:['Add bookmark',()=>addBm(cur)],search:['Find notes',()=>openPanel('psearch')]};
+const BUILTIN={'Performance':{zoom:.4,nsize:.8,beat:false,lbl:false,ov:false,den:false},'Detailed view':{zoom:.9,nsize:1.4,sec:true,beat:true,lbl:true,ov:true,den:true},'Audio testing':{rate:1,aoff:0,vm:1,vi:1,vo:1,vp:1,loop:true,ov:true}};
+let KEYS={...DEF_KEYS},capKey=null,saveT=0;
+const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
+function setAoff(v,skipNum){v=Math.max(-500,Math.min(500,Math.round(+v||0)));const was=aOff;aOff=v;$('#aoff').value=v;if(!skipNum)$('#aoffN').value=v;if(playing&&was!==v){const c=time();stopSources();cur=c;startSources()}dirty=true}
+function stripsVis(){$('#ov').hidden=!$('#ovchk').checked||!chart;$('#dn').hidden=!$('#denchk').checked||!chart;dirty=true}
+function collect(){return{remember:$('#remchk').checked,zoom,nsize,rate,aoff:aOff,vm:vol.main,vi:vol.inst,vo:vol.vo,vp:vol.vp,loop:loopOn,dup:$('#dupchk').checked,swap:swapOwn,mirror,sec:showSec,beat:showBeat,lbl:showLbl,ov:$('#ovchk').checked,den:$('#denchk').checked,warn:showWarn,wdiv:wDiv,wtol:wTol,wref:wRef,colors:[...COL],keys:{...KEYS}}}
+function apply(o){
+  $('#remchk').checked=o.remember;setZoom(o.zoom);setNsize(o.nsize);setRate(o.rate);setAoff(o.aoff);
+  setVol('vm',o.vm*100);setVol('vi',o.vi*100);setVol('vo',o.vo*100);setVol('vp',o.vp*100);
+  $('#loopchk').checked=loopOn=o.loop;$('#dupchk').checked=o.dup;$('#swapchk').checked=swapOwn=o.swap;$('#mirchk').checked=mirror=o.mirror;
+  $('#secchk').checked=showSec=o.sec;$('#beatchk').checked=showBeat=o.beat;$('#lblchk').checked=showLbl=o.lbl;$('#ovchk').checked=o.ov;$('#denchk').checked=o.den;$('#warnchk').checked=showWarn=o.warn;$('#wdiv').value=wDiv=o.wdiv;$('#wref').value=wRef=o.wref;setWtol(o.wtol);
+  o.colors.forEach((c,i)=>{COL[i]=c;$('#lc'+i).value=c});if(o.keys){KEYS={...DEF_KEYS,...o.keys};buildKeys()}
+  stripsVis();dirty=true;
+}
+function saveSoon(){clearTimeout(saveT);saveT=setTimeout(()=>{const s=collect();s.remember?ls.set('cv.settings',JSON.stringify(s)):ls.del('cv.settings')},300)}
+const menuEl=$('#menu');
+menuEl.addEventListener('input',saveSoon);menuEl.addEventListener('change',saveSoon);
+$('#secchk').onchange=e=>{showSec=e.target.checked;dirty=true};$('#beatchk').onchange=e=>{showBeat=e.target.checked;dirty=true};$('#lblchk').onchange=e=>{showLbl=e.target.checked;dirty=true};
+$('#ovchk').onchange=stripsVis;$('#denchk').onchange=stripsVis;
+$('#aoff').oninput=e=>setAoff(+e.target.value);
+$('#aoffN').oninput=e=>{const v=parseFloat(e.target.value);if(v>=-500&&v<=500)setAoff(v,true)};$('#aoffN').onchange=()=>setAoff(aOff);
+for(let i=0;i<4;i++)$('#lc'+i).oninput=e=>{COL[i]=e.target.value;dirty=true};
+$('#lcreset').onclick=()=>{DEFCOL.forEach((c,i)=>{COL[i]=c;$('#lc'+i).value=c});dirty=true;saveSoon()};
+/* presets */
+function userPresets(){try{return JSON.parse(ls.get('cv.presets')||'{}')}catch(e){return{}}}
+function refreshPresets(sel){
+  const s=$('#preset');s.textContent='';const add=(v,t)=>{const o=document.createElement('option');o.value=v;o.textContent=t;s.appendChild(o)};
+  add('','Choose a preset…');for(const k in BUILTIN)add('b:'+k,k);for(const k in userPresets())add('u:'+k,k+' (yours)');s.value=sel||'';
+}
+$('#preset').onchange=e=>{const v=e.target.value;if(!v)return;const p=v[0]==='b'?BUILTIN[v.slice(2)]:userPresets()[v.slice(2)];if(p){apply({...collect(),...p,remember:$('#remchk').checked});saveSoon()}};
+$('#psave').onclick=()=>{const n=(prompt('Name for this preset:')||'').trim();if(!n)return;const u=userPresets(),s=collect();delete s.remember;u[n]=s;ls.set('cv.presets',JSON.stringify(u));refreshPresets('u:'+n);say(`Preset “${n}” saved.`)};
+$('#pdel').onclick=()=>{const v=$('#preset').value;if(v[0]!=='u'){say('Only presets you saved can be deleted.',true);return}if(!confirm(`Delete preset “${v.slice(2)}”?`))return;const u=userPresets();delete u[v.slice(2)];ls.set('cv.presets',JSON.stringify(u));refreshPresets()};
+$('#rstall').onclick=()=>{if(!confirm('Reset all settings, colours and shortcuts to their defaults?'))return;KEYS={...DEF_KEYS};apply({...DEF,keys:DEF_KEYS});refreshPresets();saveSoon()};
+/* settings search + tooltips (shown after hovering 3 seconds) */
+$('#ssearch').oninput=e=>{const q=e.target.value.trim().toLowerCase();
+  menuEl.querySelectorAll('.cat').forEach(cat=>{let any=false;cat.querySelectorAll('.srow').forEach(r=>{const m=!q||((r.dataset.k||'')+' '+r.textContent).toLowerCase().includes(q);r.hidden=!m;if(m)any=true});cat.hidden=!any;if(q&&any)cat.open=true})};
+let tipT=0,tipRow=null;const tipEl=$('#tip');
+const hideTip=()=>{clearTimeout(tipT);tipEl.hidden=true;tipRow=null};
+menuEl.addEventListener('mouseover',e=>{const r=e.target.closest('[data-tip]');if(r===tipRow)return;hideTip();if(!r||!r.dataset.tip)return;tipRow=r;
+  tipT=setTimeout(()=>{const b=r.getBoundingClientRect();tipEl.textContent=r.dataset.tip;tipEl.hidden=false;tipEl.style.top=Math.max(8,b.top)+'px';tipEl.style.right=(innerWidth-b.left+10)+'px'},3000)});
+menuEl.addEventListener('mouseleave',hideTip);menuEl.addEventListener('scroll',hideTip);
+/* keyboard shortcuts */
+const KN={Space:'Space',ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓',Equal:'+',Minus:'-',BracketLeft:'[',BracketRight:']'};
+const keyName=c=>c?c.split('+').map(p=>KN[p]||p.replace(/^Key|^Digit/,'')).join('+'):'—';
+const combo=e=>(e.ctrlKey?'Ctrl+':'')+(e.altKey?'Alt+':'')+(e.shiftKey?'Shift+':'')+e.code;
+function buildKeys(){
+  const box=$('#keys');box.textContent='';
+  for(const a in ACT){const r=document.createElement('div');r.className='srow row';r.dataset.k='keyboard shortcut keys';
+    const s=document.createElement('span');s.textContent=ACT[a][0];const b=document.createElement('button');b.className='sbtn';b.style.gridColumn='2/4';
+    b.textContent=capKey===a?'Press a key… (Esc to cancel)':keyName(KEYS[a]);b.onclick=()=>{capKey=a;buildKeys()};r.append(s,b);box.appendChild(r)}
+}
+$('#keyreset').onclick=()=>{KEYS={...DEF_KEYS};capKey=null;buildKeys();saveSoon()};
 addEventListener('keydown',e=>{
-  if(!chart||e.target.matches('input[type=number],select')||(e.target.closest&&e.target.closest('#menu')))return;
-  const k=e.code;if(k==='Space'&&e.target.matches('.sbtn'))return;
-  if(k==='Space'){e.preventDefault();toggle()}
-  else if(k==='ArrowRight'){e.preventDefault();nextSec()}
-  else if(k==='ArrowLeft'){e.preventDefault();prevSec()}
-  else if(k==='ArrowDown'){e.preventDefault();seek(cur+250)}
-  else if(k==='ArrowUp'){e.preventDefault();seek(cur-250)}
-});
+  if(capKey){e.preventDefault();e.stopPropagation();if(e.code==='Escape'){capKey=null;buildKeys();return}
+    if(/^(Control|Shift|Alt|Meta)/.test(e.code))return;const c=combo(e);for(const k in KEYS)if(KEYS[k]===c)KEYS[k]='';KEYS[capKey]=c;capKey=null;buildKeys();saveSoon();return}
+  if(!chart||e.target.matches('input[type=number],input[type=text],input[type=search],select')||(e.target.closest&&e.target.closest('#menu,.pop')))return;
+  if(e.code==='Space'&&e.target.matches('.sbtn'))return;
+  const c=combo(e);for(const a in KEYS)if(KEYS[a]===c){e.preventDefault();ACT[a][1]();return}
+},true);
+/* loop section */
+function parseT(s){s=String(s).trim();if(!s)return null;if(/^\d+(\.\d+)?$/.test(s))return +s*1000;const m=s.match(/^(\d+):(\d+(?:\.\d+)?)$/);return m?m[1]*60000+m[2]*1000:NaN}
+function setLoop(w,t){if(!chart)return;t=t==null?cur:t;if(w==='a')loopA=t;else loopB=t;$(w==='a'?'#la':'#lb').value=tf(t);if(loopA!=null&&loopB!=null&&loopB<=loopA)say('Loop end should be after loop start.',true);dirty=true}
+$('#lan').onclick=()=>setLoop('a');$('#lbn').onclick=()=>setLoop('b');
+$('#lclear').onclick=()=>{loopA=loopB=null;$('#la').value=$('#lb').value='';dirty=true};
+for(const [id,w] of[['la','a'],['lb','b']])$('#'+id).onchange=e=>{const t=parseT(e.target.value);if(t==null){if(w==='a')loopA=null;else loopB=null;dirty=true}else if(isNaN(t)){e.target.value=tf(w==='a'?loopA:loopB)}else setLoop(w,t)};
+/* bookmarks */
+let BM=[];
+const bmKey=()=>'cv.bm.'+(chart?chart.file||chart.name:'');
+function loadBm(){BM=[];try{BM=JSON.parse(ls.get(bmKey())||'[]')}catch(e){}}
+function saveBm(){if($('#remchk').checked)ls.set(bmKey(),JSON.stringify(BM))}
+function addBm(t){if(!chart)return;t=Math.max(0,Math.min(chart.end,t));BM.push({t,name:'Bookmark '+(BM.length+1)});BM.sort((a,b)=>a.t-b.t);saveBm();renderBm();dirty=true;say('Bookmark added at '+tf(t)+'.')}
+function renderBm(){
+  const P=$('#pbm');P.textContent='';const h3=document.createElement('h3');h3.textContent='Bookmarks';P.appendChild(h3);
+  if(!chart){P.append('Load a chart first.');return}
+  const add=document.createElement('button');add.className='sbtn';add.textContent='Add bookmark at current time';add.onclick=()=>addBm(cur);P.appendChild(add);
+  const tipn=document.createElement('div');tipn.className='note';tipn.textContent='Tip: Alt+click on the chart adds a bookmark where you click.';P.appendChild(tipn);
+  BM.forEach((m,i)=>{const r=document.createElement('div');r.className='bmrow';
+    const j=document.createElement('button');j.className='sbtn';j.textContent=tf(m.t);j.onclick=()=>seek(m.t);
+    const n=document.createElement('input');n.type='text';n.value=m.name;n.setAttribute('aria-label','Bookmark name');n.onchange=()=>{m.name=n.value||m.name;saveBm();dirty=true};
+    const d=document.createElement('button');d.className='sbtn';d.textContent='×';d.setAttribute('aria-label','Delete bookmark');d.onclick=()=>{BM.splice(i,1);saveBm();renderBm();dirty=true};
+    r.append(j,n,d);P.appendChild(r)});
+}
+/* statistics */
+function renderStats(){
+  const P=$('#pstat'),c=chart;P.textContent='';const h3=document.createElement('h3');h3.textContent='Statistics';P.appendChild(h3);
+  if(!c){P.append('Load a chart first.');return}
+  const N=c.notes,own2=n=>swapOwn?!own(n):own(n),holds=N.filter(n=>n.len>0),hl=holds.reduce((s,n)=>s+n.len,0);
+  let pl=0;const ln=[0,0,0,0];for(const n of N){if(own2(n))pl++;ln[n.lane]++}
+  let lo=0,pk=0;for(let i=0;i<N.length;i++){while(N[i].t-N[lo].t>=1000)lo++;pk=Math.max(pk,i-lo+1)}
+  const span=N.length?(N[N.length-1].t-N[0].t)/1000:0,unit=c.cn||c.vs?'measure':'section';
+  const rows=[['Total notes',N.length.toLocaleString()],['Player / opponent',pl+' / '+(N.length-pl)],['Left / Down / Up / Right',ln.join(' / ')],['Notes per second (average)',span?(N.length/span).toFixed(2):'—'],['Highest density',pk+' notes in 1 s'],['Average notes per '+unit,(N.length/Math.max(1,c.secs.length)).toFixed(1)],['Hold notes',holds.length],['Total hold time',(hl/1000).toFixed(1)+' s'],['BPM changes',c.secs.filter(s=>s.change).length],['Notes off the grid',getWarn().length+' (over '+wTol+' ms, 1/'+wDiv+')'],['Song length',tf(c.lastEnd)]];
+  const dl=document.createElement('dl');dl.className='st';rows.forEach(r=>{const a=document.createElement('dt'),b=document.createElement('dd');a.textContent=r[0];b.textContent=r[1];dl.append(a,b)});P.appendChild(dl);
+}
+/* note search */
+function runSearch(){
+  const R=$('#sres');R.textContent='';if(!chart){R.textContent='Load a chart first.';return}
+  const t=parseT($('#sq_t').value),d=$('#sq_d').value,s=$('#sq_s').value,hd=$('#sq_h').checked,own2=n=>swapOwn?!own(n):own(n);
+  let r=chart.notes.filter(n=>(d===''||n.lane==d)&&(!hd||n.len>0)&&(s===''||(own2(n)?'p':'o')===s));
+  if(t!=null&&!isNaN(t))r=r.map(n=>[Math.abs(n.t-t),n]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+  const tot=r.length,head=document.createElement('div');head.className='note';head.textContent=tot+(tot===1?' note found':' notes found')+(tot>120?' (showing 120)':'');R.appendChild(head);
+  r.slice(0,120).forEach(n=>{const b=document.createElement('button');b.className='sbtn';b.textContent=`${tf(n.t)}  ${NAMES[n.lane]}  ${own2(n)?'Player':'Opponent'}${n.len?'  hold '+Math.round(n.len)+' ms':''}`;b.onclick=()=>seek(n.t);R.appendChild(b)});
+}
+for(const id of['sq_t','sq_d','sq_s','sq_h'])$('#'+id).addEventListener('input',runSearch);
+$('#sq_t').addEventListener('change',()=>{const t=parseT($('#sq_t').value);if(t!=null&&!isNaN(t))seek(t)});
+/* panels */
+function openPanel(id){
+  const t=$('#'+id),show=t.hidden;document.querySelectorAll('.pop').forEach(p=>p.hidden=true);t.hidden=!show;setMenu(false);
+  if(show){if(id==='pwarn')renderWarn();if(id==='pstat')renderStats();if(id==='pbm')renderBm();if(id==='psearch'){runSearch();$('#sq_t').focus()}}
+}
+$('#bsearch').onclick=()=>openPanel('psearch');$('#bbm').onclick=()=>openPanel('pbm');$('#bstat').onclick=()=>openPanel('pstat');
+addEventListener('pointerdown',e=>{if(!e.target.closest('.pop,.tools'))document.querySelectorAll('.pop').forEach(p=>p.hidden=true)});
+addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.pop').forEach(p=>p.hidden=true)});
+/* overview + density strips */
+function drawStrips(){
+  if(!chart)return;const E=chart.end,N=chart.notes;
+  for(const id of['ov','dn']){
+    const c=$('#'+id);if(c.hidden)continue;
+    const dp=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;
+    if(c.width!==Math.round(W*dp)||c.height!==Math.round(H*dp)){c.width=Math.round(W*dp);c.height=Math.round(H*dp)}
+    const g=c.getContext('2d');g.setTransform(dp,0,0,dp,0,0);g.clearRect(0,0,W,H);const X=t=>t/E*W;
+    g.fillStyle='rgba(255,255,255,.04)';g.fillRect(0,0,W,H);
+    if(id==='ov'){for(const n of N){g.fillStyle=COL[n.lane];g.fillRect(X(n.t),colOf(n)>=4?H/2+1:2,Math.max(1,X(n.len)),H/2-3)}}
+    else{
+      const nb=Math.max(1,Math.ceil(E/1000)),a=new Float32Array(nb),b=new Float32Array(nb);
+      for(const n of N)(colOf(n)>=4?b:a)[Math.min(nb-1,n.t/1000|0)]++;
+      let mx=1;for(let i=0;i<nb;i++)mx=Math.max(mx,a[i]+b[i]);const bw=W/nb;
+      for(let i=0;i<nb;i++){const ha=a[i]/mx*(H-16),hb=b[i]/mx*(H-16);g.fillStyle='#b873e6';g.fillRect(i*bw,H-ha,Math.max(1,bw),ha);g.fillStyle='#46bff0';g.fillRect(i*bw,H-ha-hb,Math.max(1,bw),hb)}
+      g.fillStyle='#9c98aa';g.font='11px system-ui,sans-serif';g.fillText('Notes per second, peak '+mx+'. Left group purple, right group blue.',6,12);
+    }
+    if(loopA!=null&&loopB!=null&&loopB>loopA){g.fillStyle='rgba(88,212,111,.22)';g.fillRect(X(loopA),0,X(loopB)-X(loopA),H)}
+    if(showWarn){getWarn();g.fillStyle='#ffd54a';for(const n of N)if(n.w)g.fillRect(X(n.t),id==='ov'?H-3:0,2,3)}
+    g.fillStyle='#f0a04b';for(const m of BM)g.fillRect(X(m.t),0,2,H);
+    g.fillStyle='#fff';g.fillRect(X(cur)-1,0,2,H);
+  }
+}
+for(const id of['ov','dn']){const c=$('#'+id);let dr=false;const go=e=>{if(chart)seek(chart.end*Math.min(1,Math.max(0,e.offsetX/c.clientWidth)))};
+  c.onpointerdown=e=>{dr=true;c.setPointerCapture(e.pointerId);go(e)};c.onpointermove=e=>{if(dr)go(e)};c.onpointerup=c.onpointercancel=()=>{dr=false}}
+
+/* ===== misplaced-note check (warnings only, nothing is changed) ===== */
+function getWarn(){
+  const c=chart;if(!c)return[];
+  const key=[c.file,c.diff,c.bpm,c.notes.length,wDiv,wTol,wRef].join('|');
+  if(key===warnKey)return WARN;
+  warnKey=key;WARN=[];const per=wDiv/4,S=c.secs,N=c.notes,off=new Float64Array(N.length);
+  N.forEach((n,i)=>{
+    if(n.t<0||!S.length){off[i]=0;return}
+    const s=S[Math.max(0,lb(S,x=>x.start,n.t+.5)-1)],step=s.beat/per,rel=n.t-s.start;off[i]=rel-Math.round(rel/step)*step;
+  });
+  /* "Local" compares each note with the grid of the notes around it (within 3 s), so a slow drift
+     or a section shifted by a few ms is not reported, only notes that break from their neighbours. */
+  let lo=0,hi=0;
+  N.forEach((n,i)=>{
+    let ref=0;
+    if(wRef==='local'){
+      while(N[lo].t<n.t-3000)lo++;while(hi<N.length&&N[hi].t<=n.t+3000)hi++;
+      const w=Array.from(off.subarray(lo,hi)).sort((x,y)=>x-y);ref=w[w.length>>1]||0;
+    }
+    const d=off[i]-ref;n.w=0;if(Math.abs(d)>wTol){n.w=d;WARN.push(n)}
+  });
+  return WARN;
+}
+function renderWarn(){
+  const P=$('#pwarn');P.textContent='';const h3=document.createElement('h3');h3.textContent='Misplaced notes';P.appendChild(h3);
+  if(!chart){P.append('Load a chart first.');return}
+  const W=getWarn(),inf=document.createElement('div');inf.className='note';
+  inf.textContent=`${W.length} note${W.length===1?'':'s'} more than ${wTol} ms from the nearest 1/${wDiv} grid square${wRef==='local'?' of the notes around them':''}. Nothing is changed.`+(chart.cn||chart.vs?` This format has no BPM in the chart, so the grid uses the estimated ${snapBpm(chart.bpm)} BPM. If many notes are flagged, correct the BPM first.`:'');
+  P.appendChild(inf);const R=document.createElement('div');R.className='res';
+  W.slice(0,150).forEach(n=>{const b=document.createElement('button');b.className='sbtn';b.textContent=`${tf(n.t)}  ${NAMES[n.lane]}  ${n.w>0?'+':''}${n.w.toFixed(1)} ms`;b.onclick=()=>seek(n.t);R.appendChild(b)});
+  if(W.length>150){const m=document.createElement('div');m.className='note';m.textContent='Showing the first 150.';R.appendChild(m)}
+  P.appendChild(R);
+}
+const refreshWarn=()=>{dirty=true;if(!$('#pwarn').hidden)renderWarn()};
+function setWtol(v,skipNum){v=Math.max(1,Math.min(30,Math.round(+v||3)));wTol=v;$('#wtol').value=v;if(!skipNum)$('#wtolN').value=v;refreshWarn()}
+$('#warnchk').onchange=e=>{showWarn=e.target.checked;dirty=true};
+$('#wdiv').onchange=e=>{wDiv=+e.target.value;refreshWarn()};
+$('#wref').onchange=e=>{wRef=e.target.value;refreshWarn()};
+$('#wtol').oninput=e=>setWtol(+e.target.value);
+$('#wtolN').oninput=e=>{const v=parseFloat(e.target.value);if(v>=1&&v<=30)setWtol(v,true)};$('#wtolN').onchange=()=>setWtol(wTol);
+$('#bwarn').onclick=()=>openPanel('pwarn');
+/* startup */
+buildKeys();refreshPresets();
+try{const s=JSON.parse(ls.get('cv.settings')||'null');apply(s?{...DEF,...s}:DEF)}catch(e){apply(DEF)}
 </script>
 </body>
 </html>
